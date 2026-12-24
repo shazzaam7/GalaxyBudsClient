@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using FluentIcons.Common;
@@ -74,7 +75,8 @@ public partial class TouchpadPageViewModel : MainPageViewModelBase
                 ? e.TouchpadOptionL == TouchOptions.Volume && e.TouchpadOptionR == TouchOptions.Volume
                 : e.TouchHoldOn;
 
-            if (BluetoothImpl.Instance.DeviceSpec.Supports(Features.AdvancedTouchLockSwipe))
+            if (BluetoothImpl.Instance.DeviceSpec.Supports(Features.AdvancedTouchLockSwipe) ||
+                BluetoothImpl.Instance.DeviceSpec.Supports(Features.BudsLighting))
             {
                 IsSwipeGestureEnabled = e.SwipeOn;
             }
@@ -130,18 +132,7 @@ public partial class TouchpadPageViewModel : MainPageViewModelBase
             case nameof(IsTouchpadLocked):
                 if (BluetoothImpl.Instance.DeviceSpec.Supports(Features.AdvancedTouchLock))
                 {
-                    await BluetoothImpl.Instance.SendAsync(new LockTouchpadEncoder
-                    {
-                        LockAll = IsTouchpadLocked,
-                        TapOn = IsSingleTapGestureEnabled,
-                        DoubleTapOn = IsDoubleTapGestureEnabled,
-                        TripleTapOn = IsTripleTapGestureEnabled,
-                        HoldTapOn = IsHoldGestureEnabled,
-                        DoubleTapCallOn = IsDoubleTapGestureForCallsEnabled,
-                        HoldTapCallOn = IsHoldGestureForCallsEnabled,
-                        SwipeOn = IsSwipeGestureEnabled,
-                        QuickLaunch = DeviceMessageCache.Instance.ExtendedStatusUpdate?.QuickLaunchAdvanced ?? 0
-                    });
+                    await SendTouchConfigAsync();
                 }
                 else
                 {
@@ -203,6 +194,23 @@ public partial class TouchpadPageViewModel : MainPageViewModelBase
                     OnPropertyChanged(null, new PropertyChangedEventArgs(nameof(NoiseControlCycleMode)));
                 break;
         }
+    }
+
+    private async Task SendTouchConfigAsync()
+    {
+        await BluetoothImpl.Instance.SendAsync(new LockTouchpadEncoder
+        {
+            LockAll = IsTouchpadLocked,
+            TapOn = IsSingleTapGestureEnabled,
+            DoubleTapOn = IsDoubleTapGestureEnabled,
+            TripleTapOn = IsTripleTapGestureEnabled,
+            HoldTapOn = IsHoldGestureEnabled,
+            DoubleTapCallOn = IsDoubleTapGestureForCallsEnabled,
+            HoldTapCallOn = IsHoldGestureForCallsEnabled,
+            SwipeOn = IsSwipeGestureEnabled,
+            QuickLaunch = DeviceMessageCache.Instance.ExtendedStatusUpdate?.QuickLaunchAdvanced ?? 0,
+            LightingStyle = DeviceMessageCache.Instance.ExtendedStatusUpdate?.LightingStyle ?? BudsLightingStyle.Steady
+        });
     }
 
     protected override void OnEventReceived(Event e, object? arg)
